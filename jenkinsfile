@@ -44,17 +44,31 @@ pipeline{
                 sh "trivy fs . > trivyfs.txt"
             }
         }
-        stage("Docker Build & Push"){
-            steps{
-                script{
-                   withDockerRegistry(credentialsId: 'docker-creds', toolName: 'docker'){   
-                       sh "docker build -t swiggy ."
-                       sh "docker tag swiggy cloudnatives6077/swiggy:latest "
-                       sh "docker push cloudnatives6077/swiggy:latest "
-                    }
-                }
+
+        stage("Docker Build & Push") {
+            steps {
+                script {
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'docker-creds',
+                            usernameVariable: 'DOCKER_USER',
+                            passwordVariable: 'DOCKER_PASS'
+                        )
+                    ]) {
+                        sh '''
+                            /usr/bin/docker build -t cloudnatives6077/swiggy:latest .
+
+                            echo "$DOCKER_PASS" | /usr/bin/docker login \
+                                -u "$DOCKER_USER" --password-stdin
+
+                            /usr/bin/docker push cloudnatives6077/swiggy:latest
+
+                            /usr/bin/docker logout
+                        '''
+                     }
+                  }
+               }
             }
-        }
         stage("TRIVY"){
             steps{
                 sh "trivy image cloudnatives6077/swiggy:latest > trivy.txt" 
